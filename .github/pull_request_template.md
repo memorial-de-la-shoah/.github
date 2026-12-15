@@ -1,6 +1,6 @@
 ### Issue liée
 
-Closes #XXX
+Closes memorial-de-la-shoah/Roadmap#XXX
 
 <!--
 Closes / Fixes / Resolves #X : l'issue est fermée et passe en Done au merge dans main.
