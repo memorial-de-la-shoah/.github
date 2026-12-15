@@ -1,5 +1,5 @@
 ---
-name: Parent issue
+name: Core issue
 about: Feature ou amélioration trop large pour une seule issue, découpée en sub-issues
 title: 'type/scope: name'
 labels: ''

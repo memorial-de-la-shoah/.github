@@ -1,5 +1,5 @@
 ---
-name: Project
+name: Projet
 about: Projet regroupant plusieurs issues en sub-issues
 title: 'project/scope: name'
 labels: ''
