@@ -22,7 +22,7 @@ on:
         required: true
       default-status:
         type: string
-        default: Todo
+        default: To-do
       default-priority:
         type: string
         default: Medium
