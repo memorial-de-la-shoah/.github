@@ -1,0 +1,324 @@
+name: Project automation (réutilisable)
+
+# Workflow commun appelé par le fichier project-automation.yml de chaque dépôt.
+# Règles :
+# - issue créée : ajout au projet, Status par défaut, Priority par défaut, assignee par défaut (uniquement si vides)
+# - issue fermée (completed) : Done ; fermée (not planned / duplicate) : archivée dans le projet
+# - issue rouverte : désarchivée, Status par défaut
+# - PR vers main : draft = In progress, prête = In review, changes requested = In progress,
+#   fermée sans merge = In progress, mergée = Done (pour les issues liées par Closes/Fixes/Resolves ou par la branche)
+# - PR vers production qui ne part pas de main : fermée automatiquement avec un commentaire
+
+on:
+  workflow_call:
+    inputs:
+      project-number:
+        description: Numéro du projet Roadmap (dans l'URL du projet)
+        type: number
+        required: true
+      default-assignee:
+        description: Login GitHub assigné par défaut aux nouvelles issues
+        type: string
+        required: true
+      default-status:
+        type: string
+        default: Todo
+      default-priority:
+        type: string
+        default: Medium
+      main-branch:
+        type: string
+        default: main
+      production-branch:
+        type: string
+        default: production
+    secrets:
+      APP_ID:
+        required: true
+      APP_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  automate:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: project-automation-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Générer un jeton de la GitHub App
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Appliquer les règles
+        uses: actions/github-script@v9
+        env:
+          PROJECT_NUMBER: ${{ inputs.project-number }}
+          DEFAULT_ASSIGNEE: ${{ inputs.default-assignee }}
+          DEFAULT_STATUS: ${{ inputs.default-status }}
+          DEFAULT_PRIORITY: ${{ inputs.default-priority }}
+          MAIN_BRANCH: ${{ inputs.main-branch }}
+          PRODUCTION_BRANCH: ${{ inputs.production-branch }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          script: |
+            const ORG = context.repo.owner;
+            const PROJECT_NUMBER = Number(process.env.PROJECT_NUMBER);
+            const DEFAULT_ASSIGNEE = process.env.DEFAULT_ASSIGNEE;
+            const DEFAULT_STATUS = process.env.DEFAULT_STATUS;
+            const DEFAULT_PRIORITY = process.env.DEFAULT_PRIORITY;
+            const MAIN = process.env.MAIN_BRANCH;
+            const PROD = process.env.PRODUCTION_BRANCH;
+            const STATUS = { IN_PROGRESS: 'In progress', IN_REVIEW: 'In review', DONE: 'Done' };
+            const ISSUE_FIELDS_API = { 'X-GitHub-Api-Version': '2026-03-10' };
+
+            const event = context.eventName;
+            const action = context.payload.action;
+            core.info(`Événement : ${event}.${action}`);
+
+            // ---------- Projet ----------
+
+            let projectCache;
+            async function getProject() {
+              if (projectCache) return projectCache;
+              const res = await github.graphql(
+                `query($org: String!, $num: Int!) {
+                  organization(login: $org) {
+                    projectV2(number: $num) {
+                      id
+                      fields(first: 50) {
+                        nodes { ... on ProjectV2SingleSelectField { id name options { id name } } }
+                      }
+                    }
+                  }
+                }`,
+                { org: ORG, num: PROJECT_NUMBER }
+              );
+              const project = res.organization?.projectV2;
+              if (!project) throw new Error(`Projet n°${PROJECT_NUMBER} introuvable dans ${ORG}`);
+              const status = project.fields.nodes.find((f) => f && f.name === 'Status');
+              if (!status) throw new Error('Champ Status introuvable dans le projet');
+              projectCache = { id: project.id, statusFieldId: status.id, options: status.options };
+              return projectCache;
+            }
+
+            async function getItem(contentId) {
+              const project = await getProject();
+              const res = await github.graphql(
+                `query($id: ID!) {
+                  node(id: $id) {
+                    ... on Issue {
+                      projectItems(first: 50, includeArchived: true) {
+                        nodes {
+                          id
+                          isArchived
+                          project { id }
+                          status: fieldValueByName(name: "Status") {
+                            ... on ProjectV2ItemFieldSingleSelectValue { name }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }`,
+                { id: contentId }
+              );
+              const item = res.node?.projectItems?.nodes.find((n) => n.project.id === project.id);
+              return item ? { id: item.id, isArchived: item.isArchived, status: item.status?.name ?? null } : null;
+            }
+
+            async function ensureItem(contentId) {
+              const existing = await getItem(contentId);
+              if (existing) return existing;
+              const project = await getProject();
+              const res = await github.graphql(
+                `mutation($p: ID!, $c: ID!) {
+                  addProjectV2ItemById(input: { projectId: $p, contentId: $c }) { item { id } }
+                }`,
+                { p: project.id, c: contentId }
+              );
+              core.info('Issue ajoutée au projet');
+              return { id: res.addProjectV2ItemById.item.id, isArchived: false, status: null };
+            }
+
+            async function setStatus(item, name) {
+              if (item.status === name) return;
+              const project = await getProject();
+              const option = project.options.find((o) => o.name.toLowerCase() === name.toLowerCase());
+              if (!option) throw new Error(`Option de Status « ${name} » introuvable dans le projet`);
+              await github.graphql(
+                `mutation($p: ID!, $i: ID!, $f: ID!, $o: String!) {
+                  updateProjectV2ItemFieldValue(input: {
+                    projectId: $p, itemId: $i, fieldId: $f, value: { singleSelectOptionId: $o }
+                  }) { projectV2Item { id } }
+                }`,
+                { p: project.id, i: item.id, f: project.statusFieldId, o: option.id }
+              );
+              item.status = name;
+              core.info(`Status : ${name}`);
+            }
+
+            async function setArchived(item, archived) {
+              if (item.isArchived === archived) return;
+              const project = await getProject();
+              const mutation = archived ? 'archiveProjectV2Item' : 'unarchiveProjectV2Item';
+              await github.graphql(
+                `mutation($p: ID!, $i: ID!) { ${mutation}(input: { projectId: $p, itemId: $i }) { item { id } } }`,
+                { p: project.id, i: item.id }
+              );
+              item.isArchived = archived;
+              core.info(archived ? 'Élément archivé' : 'Élément désarchivé');
+            }
+
+            // ---------- Issue fields ----------
+
+            async function ensurePriority(owner, repo, number) {
+              const { data: fields } = await github.request('GET /orgs/{org}/issue-fields', {
+                org: ORG,
+                headers: ISSUE_FIELDS_API,
+              });
+              const field = fields.find((f) => f.name.toLowerCase() === 'priority');
+              if (!field) {
+                core.warning("Issue field Priority introuvable dans l'organisation");
+                return;
+              }
+              const { data: values } = await github.request(
+                'GET /repos/{owner}/{repo}/issues/{issue_number}/issue-field-values',
+                { owner, repo, issue_number: number, headers: ISSUE_FIELDS_API }
+              );
+              if (values.some((v) => v.issue_field_id === field.id)) return;
+              await github.request('POST /repos/{owner}/{repo}/issues/{issue_number}/issue-field-values', {
+                owner,
+                repo,
+                issue_number: number,
+                issue_field_values: [{ field_id: field.id, value: DEFAULT_PRIORITY }],
+                headers: ISSUE_FIELDS_API,
+              });
+              core.info(`Priority : ${DEFAULT_PRIORITY}`);
+            }
+
+            // ---------- PR ----------
+
+            async function linkedIssues(prNodeId) {
+              const res = await github.graphql(
+                `query($id: ID!) {
+                  node(id: $id) {
+                    ... on PullRequest {
+                      closingIssuesReferences(first: 25) {
+                        nodes { id number state repository { nameWithOwner } }
+                      }
+                    }
+                  }
+                }`,
+                { id: prNodeId }
+              );
+              return res.node?.closingIssuesReferences?.nodes ?? [];
+            }
+
+            async function setLinkedStatus(pr, status, { includeClosed = false } = {}) {
+              const issues = await linkedIssues(pr.node_id);
+              if (!issues.length) core.info('Aucune issue liée à cette PR');
+              for (const issue of issues) {
+                if (!includeClosed && issue.state !== 'OPEN') continue;
+                const item = await ensureItem(issue.id);
+                await setStatus(item, status);
+                core.info(`${issue.repository.nameWithOwner}#${issue.number} : ${status}`);
+              }
+            }
+
+            // ---------- Règles ----------
+
+            if (event === 'issues') {
+              const issue = context.payload.issue;
+              const { owner, repo } = context.repo;
+
+              if (action === 'opened') {
+                const item = await ensureItem(issue.node_id);
+                if (!item.status) await setStatus(item, DEFAULT_STATUS);
+                if (!issue.assignees?.length && DEFAULT_ASSIGNEE) {
+                  await github.rest.issues.addAssignees({
+                    owner, repo, issue_number: issue.number, assignees: [DEFAULT_ASSIGNEE],
+                  });
+                  core.info(`Assignee : ${DEFAULT_ASSIGNEE}`);
+                }
+                try {
+                  await ensurePriority(owner, repo, issue.number);
+                } catch (error) {
+                  core.warning(`Priority non définie : ${error.message}`);
+                }
+              }
+
+              if (action === 'closed') {
+                const item = await ensureItem(issue.node_id);
+                if (['not_planned', 'duplicate'].includes(issue.state_reason)) {
+                  await setArchived(item, true);
+                } else {
+                  await setArchived(item, false);
+                  await setStatus(item, STATUS.DONE);
+                }
+              }
+
+              if (action === 'reopened') {
+                const item = await ensureItem(issue.node_id);
+                await setArchived(item, false);
+                await setStatus(item, DEFAULT_STATUS);
+              }
+              return;
+            }
+
+            if (event === 'pull_request' || event === 'pull_request_review') {
+              const pr = context.payload.pull_request;
+              const base = pr.base.ref;
+              const head = pr.head.ref;
+              const sameRepo = pr.head.repo?.full_name === pr.base.repo.full_name;
+
+              // PR vers production qui ne part pas de main : fermée
+              if (
+                event === 'pull_request' &&
+                ['opened', 'reopened', 'edited'].includes(action) &&
+                pr.state === 'open' &&
+                base === PROD &&
+                !(sameRepo && head === MAIN)
+              ) {
+                const { owner, repo } = context.repo;
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: pr.number,
+                  body: `PR fermée automatiquement : une PR vers \`${PROD}\` doit obligatoirement partir de \`${MAIN}\`. Merge d'abord ta branche dans \`${MAIN}\`, puis ouvre une PR \`${MAIN}\` vers \`${PROD}\`.`,
+                });
+                await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: 'closed' });
+                core.info('PR vers production refusée et fermée');
+                return;
+              }
+
+              if (base !== MAIN) return;
+
+              if (event === 'pull_request_review') {
+                if (context.payload.review?.state === 'changes_requested') {
+                  await setLinkedStatus(pr, STATUS.IN_PROGRESS);
+                }
+                return;
+              }
+
+              switch (action) {
+                case 'opened':
+                case 'reopened':
+                  await setLinkedStatus(pr, pr.draft ? STATUS.IN_PROGRESS : STATUS.IN_REVIEW);
+                  break;
+                case 'converted_to_draft':
+                  await setLinkedStatus(pr, STATUS.IN_PROGRESS);
+                  break;
+                case 'ready_for_review':
+                  await setLinkedStatus(pr, STATUS.IN_REVIEW);
+                  break;
+                case 'closed':
+                  if (pr.merged) await setLinkedStatus(pr, STATUS.DONE, { includeClosed: true });
+                  else await setLinkedStatus(pr, STATUS.IN_PROGRESS);
+                  break;
+              }
+            }

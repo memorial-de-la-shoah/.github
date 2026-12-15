@@ -1,0 +1,32 @@
+name: Project automation
+
+# Appelle le workflow commun du dépôt .github de l'organisation.
+
+on:
+    issues:
+        types: [opened, reopened, closed]
+    pull_request:
+        types:
+            [
+                opened,
+                reopened,
+                edited,
+                ready_for_review,
+                converted_to_draft,
+                closed,
+            ]
+    pull_request_review:
+        types: [submitted]
+
+permissions:
+    contents: read
+
+jobs:
+    project:
+        uses: memorial-de-la-shoah/.github/.github/workflows/project-automation.yml@main
+        with:
+            project-number: 3
+            default-assignee: ArthurJenck
+        secrets:
+            APP_ID: ${{ secrets.PROJECT_APP_ID }}
+            APP_PRIVATE_KEY: ${{ secrets.PROJECT_APP_PRIVATE_KEY }}
