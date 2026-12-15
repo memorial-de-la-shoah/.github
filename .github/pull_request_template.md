@@ -14,7 +14,7 @@ Décrire ici...
 
 ### Vérifications
 
-- [ ] L'issue est liée par un mot-clé (`Closes #XXX` ou `References #XXX`)
+- [ ] L'issue est liée par un mot-clé (`Closes`/`Fixes` ou `References`)
 - [ ] Moins de 250 lignes utiles pour un bug ou une fonctionnalité
 - [ ] La PR ne part pas vers `production` depuis une branche autre que `main`
 - [ ] Toutes les vérifications de l'issue sont validées
@@ -24,7 +24,7 @@ Décrire ici...
 
 ## Section du relecteur
 
-- [ ] L'issue est liée par un mot-clé (`Closes #XXX` ou `References #XXX`)
+- [ ] L'issue est liée par un mot-clé (`Closes`/`Fixes` ou `References`)
 - [ ] Moins de 250 lignes utiles pour un bug ou une fonctionnalité
 - [ ] La PR ne part pas vers `production` depuis une branche autre que `main`
 - [ ] Les vérifications de l'issue d'origine sont validées
