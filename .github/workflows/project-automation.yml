@@ -289,7 +289,7 @@ jobs:
                 const { owner, repo } = context.repo;
                 await github.rest.issues.createComment({
                   owner, repo, issue_number: pr.number,
-                  body: `PR fermée automatiquement : une PR vers \`${PROD}\` doit obligatoirement partir de \`${MAIN}\`. Merge d'abord ta branche dans \`${MAIN}\`, puis ouvre une PR \`${MAIN}\` vers \`${PROD}\`.`,
+                  body: `PR fermée automatiquement : une PR vers \`${PROD}\` doit obligatoirement partir de \`${MAIN}\`. Commencer par merge la branche dans \`${MAIN}\`, avant d'ouvrir une PR \`${MAIN}\` vers \`${PROD}\`.`,
                 });
                 await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: 'closed' });
                 core.info('PR vers production refusée et fermée');
