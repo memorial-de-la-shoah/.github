@@ -2,6 +2,7 @@
 name: Projet
 about: Projet regroupant plusieurs issues en sub-issues
 title: 'project/scope: name'
+type: Project
 labels: ''
 assignees: ArthurJenck
 ---
