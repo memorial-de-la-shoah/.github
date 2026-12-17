@@ -2,9 +2,9 @@
 name: Bug
 about: Signaler un bug à corriger
 title: 'fix/scope: name'
+type: Bug
 labels: ''
 assignees: ArthurJenck
-type: Bug
 ---
 
 ### 🎯 Objectif de l'issue
