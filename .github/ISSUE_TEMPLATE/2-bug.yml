@@ -1,0 +1,65 @@
+name: Bug
+description: Signaler un bug à corriger
+title: 'fix/scope: '
+type: Bug
+assignees:
+  - ArthurJenck
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Titre** : remplacer `fix/scope: ` en suivant le format `fix/scope: description courte`.
+        Exemple : `fix/reservation: le formulaire ne s'envoie pas sur mobile`.
+        Plus la description est précise (page, navigateur, capture d'écran), plus la correction sera rapide.
+
+  - type: textarea
+    id: objectif
+    attributes:
+      label: 🎯 Objectif de l'issue
+      description: >-
+        Quel est le comportement attendu, et que se passe-t-il actuellement ?
+        Des captures d'écran peuvent être glissées directement dans ce champ.
+      placeholder: |
+        Attendu : le formulaire envoie un mail de confirmation.
+        Actuel : un message d'erreur s'affiche après avoir cliqué sur Envoyer.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 📋 Étapes pour reproduire
+      description: >-
+        Quelles actions font apparaître le bug, dans l'ordre ? Précisez
+        l'adresse de la page et le navigateur si possible.
+      value: |
+        - [ ] Aller sur...
+        - [ ] Cliquer sur...
+    validations:
+      required: true
+
+  - type: textarea
+    id: tests
+    attributes:
+      label: ✅ Tests manuels
+      description: >-
+        Comment vérifier que le bug est corrigé. Laisser tel quel si vous ne
+        savez pas, l'équipe web complétera.
+      value: |
+        - [ ] tester en faisant ci
+        - [ ] tester en faisant ça
+    validations:
+      required: false
+
+  - type: input
+    id: repository
+    attributes:
+      label: 📦 Repository concerné
+      description: >-
+        Réservé à l'équipe web. Indiquez le nom du repo de code concerné et
+        une branche liée sera créée automatiquement à la création de l'issue.
+        Laissez vide si le repo n'est pas encore identifié. En cas d'oubli,
+        ajouter un commentaire `/branch <repo>` reste possible par la suite.
+      placeholder: repository
+    validations:
+      required: false
