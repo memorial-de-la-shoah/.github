@@ -1,0 +1,35 @@
+name: Projet
+description: Projet à long terme, ne pas créer sans voir avec le pôle Web
+title: 'project/scope: '
+type: Project
+assignees:
+  - ArthurJenck
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Titre** : remplacer `project/scope: ` en suivant le format `project/scope: description courte`.
+        Exemple : `project/reservation: formulaire de réservation de salle`.
+        Une fois le projet créé, ses tâches s'ajoutent comme sub-issues depuis la section « Sub-issues » de l'issue.
+
+  - type: textarea
+    id: objectif
+    attributes:
+      label: 🎯 Objectif du projet
+      description: >-
+        Qu'est-ce que le projet doit apporter, et pour qui ? Précisez les
+        éventuelles contraintes (dates, dépendances).
+      placeholder: Décrire ici ce que le projet doit apporter...
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteres
+    attributes:
+      label: ✅ Critères de fin
+      description: >-
+        À quelles conditions le projet sera-t-il considéré comme terminé ?
+      value: |
+        - [ ] le projet est terminé quand...
+    validations:
+      required: true
