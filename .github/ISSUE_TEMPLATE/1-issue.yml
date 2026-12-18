@@ -1,0 +1,50 @@
+name: Issue
+description: Tâche standard (feature, amélioration, documentation, corvée, recherche...)
+title: 'type/scope: '
+assignees:
+  - ArthurJenck
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Titre** : remplacer `type/scope: ` en suivant le format `type/scope: description courte`.
+        Exemples : `feat/reservation: ajouter le champ nombre de participants`, `docs/github: rédiger le guide de création de ticket`.
+        Types possibles : `feat`, `improvement`, `docs`, `chore`, `research`. En cas de doute, l'équipe web corrigera le titre.
+
+  - type: textarea
+    id: objectif
+    attributes:
+      label: 🎯 Objectif de l'issue
+      description: >-
+        Qu'est-ce qui doit être fait, dans quel but ?
+      value: |
+        - [ ] faire ci
+        - [ ] faire ça
+    validations:
+      required: true
+
+  - type: textarea
+    id: tests
+    attributes:
+      label: ✅ Tests manuels
+      description: >-
+        Comment vérifier que le travail est terminé. Laisser tel quel si
+        vous ne savez pas, l'équipe web complétera.
+      value: |
+        - [ ] tester en faisant ci
+        - [ ] tester en faisant ça
+    validations:
+      required: false
+
+  - type: input
+    id: repository
+    attributes:
+      label: 📦 Repository concerné
+      description: >-
+        Réservé à l'équipe web. Indiquez le nom du repo de code concerné et
+        une branche liée sera créée automatiquement à la création de l'issue.
+        Laissez vide si l'issue ne demande pas de code. En cas d'oubli, ajouter
+        un commentaire`/branch <repo>` reste possible par la suite.
+      placeholder: repository
+    validations:
+      required: false
